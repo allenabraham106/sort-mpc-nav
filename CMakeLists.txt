@@ -38,6 +38,7 @@ install(PROGRAMS
   sort_mpc_nav/sort_tracker.py
   sort_mpc_nav/mpc_planner.py
   sort_mpc_nav/metrics_logger.py
+  sort_mpc_nav/perception_node.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
