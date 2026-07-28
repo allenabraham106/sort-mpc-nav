@@ -12,12 +12,12 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
-        Node(
-            package = 'sort_mpc_nav',
-            executable = 'pedestrian_sim',
-            name = 'pedestrian_sim',
-            output = 'screen'
-        ),
+        #Node(
+        #    package = 'sort_mpc_nav',
+        #    executable = 'pedestrian_sim',
+        #    name = 'pedestrian_sim',
+        #    output = 'screen'
+        #),
 
         Node(
             package = 'tf2_ros',
@@ -47,12 +47,26 @@ def generate_launch_description():
             executable = 'mpc_planner.py',
             name = 'mpc_planner',
             output = 'screen'
-        )
+        ),
 
         Node(
             package='sort_mpc_nav',
             executable='metrics_logger.py',
             name='metrics_logger',
+            output='screen'
+        ),
+
+        Node(
+            package='realsense2_camera',
+            executable='realsense2_camera_node',
+            name='realsense',
+            output='screen'
+        ),
+
+        Node(
+            package='sort_mpc_nav',
+            executable='perception_node.py',
+            name='perception',
             output='screen'
         ),
 
