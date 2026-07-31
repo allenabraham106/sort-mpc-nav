@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Image, CameraInfo
@@ -17,7 +18,7 @@ class Perception(Node):
         
 
         # YOLOv8 TensorRT model
-        self.model = YOLO('/home/uwrt-agx-xavier/yolov8n.engine')
+        self.model = YOLO('yolov8n.pt')
         self.model.to('cuda')
 
         # CVBridge converts ROS images to numpy
