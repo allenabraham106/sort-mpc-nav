@@ -97,13 +97,13 @@ class SortTracker(Node):
         for t, tid in enumerate(track_ids):
             pred_x = self.filters[tid].x[0, 0]
             pred_y = self.filters[tid].x[1, 0]
-            for d, pose in enumberate(detections):
+            for d, pose in enumerate(detections):
                 dx = pred_x - pose.position.x
                 dy = pred_y - pose.position.y
                 cost_matrix[t, d] =  np.sqrt(dx**2 + dy**2)
 
         # Run Hungarian algorithm
-        row_indicies, col_indices = linear_sum_assignment(cost_matrix)
+        row_indices, col_indices = linear_sum_assignment(cost_matrix)
 
         matched_tracks = set()
         matched_dets = set()
@@ -115,7 +115,7 @@ class SortTracker(Node):
                 measurement = np.array([[detections[d].position.x], [detections[d].position.y]])
                 self.filters[tid].update(measurement)
                 matched_tracks.add(t)
-                matched_detes.add(d)
+                matched_dets.add(d)
 
         # initialize unmatched detections as new tracks
         next_id = max(self.filters.keys()) + 1 if self.filters else 0
@@ -128,10 +128,10 @@ class SortTracker(Node):
 
         # Build output
         for tid in self.filters:
-            tracked = TrackedPedestrians()
+            tracked = TrackedPedestrian()
             tracked.id = tid
             tracked.px = self.filters[tid].x[0, 0]
-            tracked.py = self.filters[tid].y[1, 0]
+            tracked.py = self.filters[tid].x[1, 0]
             tracked.vx = self.filters[tid].x[2, 0]
             tracked.vy = self.filters[tid].x[3, 0]
             tracked_array.pedestrian.append(tracked)
