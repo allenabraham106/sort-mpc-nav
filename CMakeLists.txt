@@ -40,7 +40,18 @@ install(PROGRAMS
   sort_mpc_nav/mpc_planner.py
   sort_mpc_nav/metrics_logger.py
   sort_mpc_nav/perception_node.py
+  sort_mpc_nav/person_tracker_3d.py
   DESTINATION lib/${PROJECT_NAME}
+)
+
+# Helper module imported by person_tracker_3d.py (installed next to it, not as a node)
+install(FILES
+  sort_mpc_nav/person_geometry.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
+install(FILES yolov8n.pt
+  DESTINATION share/${PROJECT_NAME}/models
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}
