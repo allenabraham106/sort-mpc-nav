@@ -41,6 +41,7 @@ install(PROGRAMS
   sort_mpc_nav/metrics_logger.py
   sort_mpc_nav/perception_node.py
   sort_mpc_nav/person_tracker_3d.py
+  sort_mpc_nav/fake_rgbd_publisher.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
