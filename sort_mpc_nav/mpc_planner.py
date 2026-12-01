@@ -11,9 +11,11 @@ import casadi as ca # this is for trajectory planning
 class MPC_Planner(Node):
     def __init__(self):
         super().__init__('mpc_planner')
+        # Frame the goal, pedestrians and path are in ('map' for the sim, 'base_link' on the camera)
+        self.frame_id = self.declare_parameter('frame_id', 'map').value
         self.robot_x = 0.0 # where the robot is
         self.robot_y = 0.0
-        self.current_num_peds = 0
+        self.current_num_peds = None # solver not built yet
         self.goal_x = None # where the user clicked (none until clicked)
         self.goal_y = None
         self.tracked_states = []  # list of tracked states
@@ -44,6 +46,10 @@ class MPC_Planner(Node):
         self.publish_initial_robot()
 
     def goal_callback(self, msg):
+        if msg.header.frame_id and msg.header.frame_id != self.frame_id:
+            self.get_logger().warn(
+                f'Goal is in {msg.header.frame_id} but MPC plans in {self.frame_id}: '
+                f'set the RViz Fixed Frame to {self.frame_id}')
         self.goal_x = msg.point.x
         self.goal_y = msg.point.y
         self.get_logger().info(f'New Goal Clicked: x={self.goal_x:.2f}, y={self.goal_y:.2f}')
@@ -101,10 +107,7 @@ class MPC_Planner(Node):
         if self.goal_x is None or self.goal_y is None:
             return
         
-        # don't have pedestrian data
-        if len(self.tracked_states) == 0:
-            return
-
+        # no pedestrians is fine: the solver just drives straight to the goal
         num_peds = len(self.tracked_states)
         
         if num_peds != self.current_num_peds:
@@ -136,7 +139,7 @@ class MPC_Planner(Node):
             marker_array = MarkerArray()
             for k in range(self.N + 1):
                 m = Marker()
-                m.header.frame_id = 'map'
+                m.header.frame_id = self.frame_id
                 m.header.stamp = self.get_clock().now().to_msg()
                 m.ns = 'mpc_path'
                 m.id = k
@@ -158,7 +161,7 @@ class MPC_Planner(Node):
 
             # publish robot marker
             robot_marker = Marker()
-            robot_marker.header.frame_id = 'map'
+            robot_marker.header.frame_id = self.frame_id
             robot_marker.header.stamp = self.get_clock().now().to_msg()
             robot_marker.ns = 'robot'
             robot_marker.id = 0
@@ -182,7 +185,7 @@ class MPC_Planner(Node):
 
     def publish_initial_robot(self):
         robot_marker = Marker()
-        robot_marker.header.frame_id = 'map'
+        robot_marker.header.frame_id = self.frame_id
         robot_marker.header.stamp = self.get_clock().now().to_msg()
         robot_marker.ns = 'robot'
         robot_marker.id = 0
