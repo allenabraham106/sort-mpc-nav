@@ -16,7 +16,17 @@ IMAGE=${IMAGE:-sort-mpc-nav:humble}
 xhost +si:localuser:root >/dev/null 2>&1 || true
 TTY=-i; [ -t 0 ] && TTY=-it
 
-docker run $TTY --rm --net=host --ipc=host --privileged \
+# Hand the NVIDIA GPU to the container when there is one and Docker can use it
+GPU=
+if command -v nvidia-smi >/dev/null 2>&1; then
+  if docker info 2>/dev/null | grep -qi nvidia; then
+    GPU="--gpus all"
+  else
+    echo "run.sh: NVIDIA GPU found but Docker can't use it (install nvidia-container-toolkit); using CPU" >&2
+  fi
+fi
+
+docker run $TTY $GPU --rm --net=host --ipc=host --privileged \
   --security-opt label=disable \
   -e DISPLAY -e QT_X11_NO_MITSHM=1 \
   -e ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0} -e ROS_LOCALHOST_ONLY=${ROS_LOCALHOST_ONLY:-0} \

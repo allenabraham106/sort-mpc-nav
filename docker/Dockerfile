@@ -1,8 +1,14 @@
 # Dev/test image for sort-mpc-nav: ROS 2 Humble + RealSense driver + RViz2
-# + YOLOv8 (person boxes) + RTMPose via MMPose (CPU), pinned like pioneer_humanoid's perception image.
+# + YOLOv8 (person boxes) + RTMPose via MMPose, pinned like pioneer_humanoid's perception image.
 #
 # Build (from the repo root):  docker build -t sort-mpc-nav:humble docker/
+#
+# PyTorch and mmcv are the CUDA 12.1 builds, so the models use an NVIDIA GPU when the container
+# gets one (docker/run.sh passes --gpus all if the NVIDIA Container Toolkit is set up) and fall
+# back to the CPU otherwise. For a smaller CPU-only image: --build-arg TORCH_VARIANT=cpu
 FROM ros:humble-ros-base
+ARG TORCH_VARIANT=cu121
+ENV NVIDIA_VISIBLE_DEVICES=all NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       python3-pip wget \
@@ -10,11 +16,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ros-humble-realsense2-camera ros-humble-rviz2 \
     && rm -rf /var/lib/apt/lists/*
 
-# PyTorch (CPU) + MMPose for RTMPose
+# PyTorch + MMPose for RTMPose
 RUN pip3 install --no-cache-dir torch==2.1.0 torchvision==0.16.0 \
-      --index-url https://download.pytorch.org/whl/cpu
+      --index-url https://download.pytorch.org/whl/${TORCH_VARIANT}
 RUN pip3 install --no-cache-dir mmcv==2.1.0 \
-      -f https://download.openmmlab.com/mmcv/dist/cpu/torch2.1.0/index.html
+      -f https://download.openmmlab.com/mmcv/dist/${TORCH_VARIANT}/torch2.1.0/index.html
 RUN pip3 install --no-cache-dir mmpose==1.3.2 mmdet==3.3.0 --no-deps && \
     pip3 install --no-cache-dir pycocotools shapely terminaltables munkres json_tricks tqdm
 RUN find /usr/local/lib/python3.10/dist-packages/mmpose/ -name "*.py" -exec sed -i \

@@ -33,6 +33,17 @@ RTMPOSE_ONNX = ('https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onn
                 'rtmpose-s_simcc-body7_pt-body7_420e-256x192-acd4a1ef_20230504.zip')
 
 
+def resolve_device(requested):
+    """'auto' -> 'cuda:0' when PyTorch can see an NVIDIA GPU, otherwise 'cpu'."""
+    if requested != 'auto':
+        return requested
+    try:
+        import torch
+        return 'cuda:0' if torch.cuda.is_available() else 'cpu'
+    except ImportError:
+        return 'cpu'
+
+
 class YoloPersonDetector:
     """Person boxes from Ultralytics YOLO (a .pt file, or a TensorRT .engine on the Jetson)."""
 
@@ -70,9 +81,14 @@ class RTMLibEstimator:
     """RTMPose as ONNX through rtmlib: no mmcv/torch needed, easier to install on a Jetson."""
 
     def __init__(self, onnx_model, device):
+        import onnxruntime
         from rtmlib import RTMPose
+        # onnxruntime only has the CUDA provider in the onnxruntime-gpu build
+        use_cuda = device.startswith('cuda') and \
+            'CUDAExecutionProvider' in onnxruntime.get_available_providers()
+        self.device = 'cuda' if use_cuda else 'cpu'
         self.model = RTMPose(onnx_model, model_input_size=(192, 256), backend='onnxruntime',
-                             device='cuda' if device.startswith('cuda') else 'cpu')
+                             device=self.device)
 
     def __call__(self, bgr, boxes):
         keypoints, scores = self.model(bgr, bboxes=[list(b) for b in boxes])
@@ -89,7 +105,7 @@ class PersonTracker3D(Node):
         self.declare_parameter('camera_info_topic', '/camera/color/camera_info')
         self.declare_parameter('target_frame', 'base_link')
         # Models
-        self.declare_parameter('device', 'cpu')  # 'cpu' or 'cuda:0'
+        self.declare_parameter('device', 'auto')  # 'auto' (GPU if available), 'cpu' or 'cuda:0'
         self.declare_parameter('detector_model', 'yolov8n.pt')
         self.declare_parameter('detector_conf', 0.5)
         self.declare_parameter('detector_imgsz', 640)
@@ -118,15 +134,17 @@ class PersonTracker3D(Node):
         self.bbox_fallback = param('bbox_fallback')
         self.publish_debug_image = param('publish_debug_image')
 
-        device = param('device')
+        device = resolve_device(param('device'))
         self.get_logger().info(f'Loading YOLO from {param("detector_model")} on {device}')
         self.detector = YoloPersonDetector(param('detector_model'), device,
                                            param('detector_imgsz'), param('detector_conf'))
-        self.get_logger().info(f'Loading RTMPose ({param("pose_backend")})')
         if param('pose_backend') == 'rtmlib':
             self.pose = RTMLibEstimator(param('rtmlib_model'), device)
+            pose_device = self.pose.device
         else:
             self.pose = MMPoseEstimator(param('pose_config'), param('pose_checkpoint'), device)
+            pose_device = device
+        self.get_logger().info(f'Loaded RTMPose ({param("pose_backend")}) on {pose_device}')
 
         self.bridge = CvBridge()
         self.tf_buffer = Buffer()

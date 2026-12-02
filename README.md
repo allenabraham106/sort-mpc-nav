@@ -216,7 +216,7 @@ Point the RealSense D455 at people walking around. Click a goal in RViz2.
 
 ### Run — 3D Person Tracker (Docker, any Linux laptop)
 
-The image has ROS 2 Humble, the RealSense driver, RViz2, YOLOv8 and RTMPose (CPU) with weights cached.
+The image has ROS 2 Humble, the RealSense driver, RViz2, YOLOv8 and RTMPose with weights cached. YOLO and RTMPose run on an NVIDIA GPU when there is one (`device:=auto`, the default; `docker/run.sh` passes the GPU in if the NVIDIA Container Toolkit is installed) and on the CPU otherwise.
 
 ```bash
 mkdir -p ~/sort_mpc_ws/src && cd ~/sort_mpc_ws/src
@@ -240,7 +240,7 @@ docker/run.sh ros2 launch sort_mpc_nav rtmpose_realsense.launch.py cam_z:=1.0 ca
 
 In RViz (Fixed Frame `base_link`): the camera panel shows boxes, skeletons and the depth used per person; orange spheres + cyan skeletons are raw 3D detections; cylinders are SORT tracks (ID + speed, arrow = velocity). Click **Publish Point** in front of the camera to give the MPC a goal.
 
-Useful launch arguments: `device:=cuda:0`, `pose_backend:=rtmlib` (ONNX RTMPose, no mmcv), `detector_model:=/path/yolov8n.engine`, `rviz:=false`, `camera:=none` (camera driver runs elsewhere).
+Useful launch arguments: `device:=cpu` / `device:=cuda:0` (override `auto`), `pose_backend:=rtmlib` (ONNX RTMPose, no mmcv), `detector_model:=/path/yolov8n.engine`, `rviz:=false`, `camera:=none` (camera driver runs elsewhere).
 
 ## Roadmap
 
