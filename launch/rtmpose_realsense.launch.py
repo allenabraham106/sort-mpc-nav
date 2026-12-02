@@ -42,6 +42,8 @@ def generate_launch_description():
                               default_value=os.path.join(share, 'config', 'person_tracker.yaml'),
                               description='Node settings (thresholds, SORT, MPC weights)'),
         DeclareLaunchArgument('rviz', default_value='true'),
+        DeclareLaunchArgument('foxglove', default_value='false',
+                              description='Start foxglove_bridge on ws://<this machine>:8765'),
         DeclareLaunchArgument('mpc', default_value='true'),
     ]
     params_file = arg('params_file')
@@ -128,5 +130,13 @@ def generate_launch_description():
             name='rviz2',
             arguments=['-d', os.path.join(share, 'config', 'person_tracker.rviz')],
             condition=IfCondition(arg('rviz')),
+        ),
+        # Foxglove (app.foxglove.dev or the desktop app) connects here instead of / next to RViz
+        Node(
+            package='foxglove_bridge',
+            executable='foxglove_bridge',
+            name='foxglove_bridge',
+            parameters=[{'port': 8765}],
+            condition=IfCondition(arg('foxglove')),
         ),
     ])

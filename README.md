@@ -240,7 +240,7 @@ docker/run.sh ros2 launch sort_mpc_nav rtmpose_realsense.launch.py cam_z:=1.0 ca
 
 In RViz (Fixed Frame `base_link`): the camera panel shows boxes, skeletons and the depth used per person; orange spheres + cyan skeletons are raw 3D detections; cylinders are SORT tracks (ID + speed, arrow = velocity). Click **Publish Point** in front of the camera to give the MPC a goal.
 
-Useful launch arguments: `device:=cpu` / `device:=cuda:0` (override `auto`), `pose_backend:=rtmlib` (ONNX RTMPose, no mmcv), `detector_model:=/path/yolov8n.engine`, `rviz:=false`, `camera:=none` (camera driver runs elsewhere).
+Useful launch arguments: `device:=cpu` / `device:=cuda:0` (override `auto`), `pose_backend:=rtmlib` (ONNX RTMPose, no mmcv), `detector_model:=/path/yolov8n.engine`, `rviz:=false`, `foxglove:=true`, `camera:=none` (camera driver runs elsewhere).
 
 ### Tuning
 
@@ -255,6 +255,20 @@ All thresholds, SORT settings and MPC weights are in [`config/person_tracker.yam
   Decimal settings need a decimal (`1.0`, not `1`). Startup-only settings (topics, frames, `max_rate`) are refused with a message.
 - **Keep what worked:** `ros2 param dump /sort_tracker` and copy the values into the YAML.
 - **Startup-only settings:** edit the YAML, Ctrl+C, relaunch (no rebuild with `--symlink-install`). For a separate set of values: `params_file:=/ws/src/sort-mpc-nav/config/my_values.yaml`.
+
+### Foxglove instead of RViz
+
+```bash
+docker/run.sh ros2 launch sort_mpc_nav rtmpose_realsense.launch.py rviz:=false foxglove:=true
+```
+
+Open [app.foxglove.dev](https://app.foxglove.dev) or the Foxglove desktop app → **Open connection** → Foxglove WebSocket → `ws://localhost:8765` (from another laptop on the same network: `ws://<this machine's IP>:8765`; on Fedora open the port with `sudo firewall-cmd --add-port=8765/tcp`). Useful panels:
+
+- **3D**: display frame `base_link`; enable `/person_tracker/markers`, `/tracked_markers`, `/mpc_path`, `/robot_marker`. Its **Publish → Point** tool sends goals on `/clicked_point`.
+- **Image**: `/person_tracker/debug_image`.
+- **Parameters**: every node's settings, editable live (same as `ros2 param set`).
+- **Plot**: e.g. `/tracked_states.pedestrian[:].vx` to see velocity estimates settle.
+- **Raw Messages**: `/tracked_states` or `/pedestrian_detections`.
 
 ## Roadmap
 

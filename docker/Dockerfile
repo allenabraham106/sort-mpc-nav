@@ -33,6 +33,10 @@ RUN pip3 install --no-cache-dir "ultralytics<8.4" filterpy casadi onnxruntime py
     pip3 install --no-cache-dir --no-deps rtmlib && \
     pip3 install --no-cache-dir --force-reinstall --no-deps numpy==1.26.4 opencv-python==4.10.0.84
 
+# Foxglove bridge (after the big pip layers so adding it didn't invalidate them)
+RUN apt-get update && apt-get install -y --no-install-recommends ros-humble-foxglove-bridge \
+    && rm -rf /var/lib/apt/lists/*
+
 # Cache the RTMPose weights in the image so the lab test doesn't depend on Wi-Fi
 ENV TORCH_HOME=/opt/torch YOLO_CONFIG_DIR=/tmp
 RUN python3 -c "from mmengine.runner import CheckpointLoader; CheckpointLoader.load_checkpoint('https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-s_simcc-body7_pt-body7_420e-256x192-acd4a1ef_20230504.pth', map_location='cpu')" && \
