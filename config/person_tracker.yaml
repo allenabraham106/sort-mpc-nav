@@ -1,0 +1,47 @@
+# Tunable settings for rtmpose_realsense.launch.py, one block per node.
+#
+# Live: change while running, no restart, e.g.
+#   ros2 param set /sort_tracker max_match_distance 1.5
+# or the Parameters panel in Foxglove. Use 1.0 rather than 1 for decimal settings.
+# Keep what worked: ros2 param dump /sort_tracker, then copy the values in here.
+#
+# Restart: read once at startup. Edit here (no rebuild needed with --symlink-install), then
+# Ctrl+C and relaunch. device, pose_backend and detector_model are launch arguments instead.
+
+person_tracker_3d:
+  ros__parameters:
+    # restart
+    color_topic: /camera/color/image_raw
+    depth_topic: /camera/aligned_depth_to_color/image_raw
+    camera_info_topic: /camera/color/camera_info
+    target_frame: base_link
+    max_rate: 15.0             # Hz, most frames processed per second
+    # live
+    detector_conf: 0.5         # YOLO person confidence; lower finds more people, more false ones
+    detector_imgsz: 640        # YOLO input size; 480 or 416 is faster, misses far/small people
+    keypoint_score_thr: 0.3    # RTMPose keypoints below this are ignored
+    depth_patch_radius: 3      # px around each keypoint for the median depth (window 2r+1)
+    min_depth: 0.3             # m, closer depth readings are ignored
+    max_depth: 8.0             # m, farther depth readings are ignored (D455 is noisy past ~6 m)
+    bbox_fallback: true        # use the middle of the box when no shoulder/hip is confident
+    publish_debug_image: true
+
+sort_tracker:
+  ros__parameters:
+    # all live
+    max_match_distance: 1.0    # m, a detection farther than this from a track starts a new ID
+    max_frames_missing: 10     # frames a track survives without a detection (~1 s at 10 Hz)
+    min_hits: 3                # detections before a track is published (hides one-frame ghosts)
+    meas_std: 0.15             # m, how noisy detections are; higher = smoother, laggier tracks
+    accel_std: 1.0             # m/s^2, how quickly people change velocity
+    publish_markers: true
+
+mpc_planner:
+  ros__parameters:
+    # restart
+    frame_id: base_link
+    # live (the solver is rebuilt on the next planning cycle)
+    goal_weight: 1.0           # pull toward the goal
+    smoothness_weight: 3.0     # penalty on jerky steps
+    pedestrian_weight: 2.0     # push away from predicted pedestrian positions
+    max_speed: 1.5             # m/s

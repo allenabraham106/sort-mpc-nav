@@ -2,6 +2,8 @@
 
   ros2 launch sort_mpc_nav rtmpose_realsense.launch.py cam_z:=1.0      # real camera
   ros2 launch sort_mpc_nav rtmpose_realsense.launch.py camera:=fake    # no hardware
+
+Tunable node settings live in config/person_tracker.yaml (params_file:= to use another copy).
 """
 import os
 
@@ -36,9 +38,13 @@ def generate_launch_description():
         DeclareLaunchArgument('detector_model',
                               default_value=os.path.join(share, 'models', 'yolov8n.pt'),
                               description='YOLO weights (.pt) or TensorRT engine (.engine)'),
+        DeclareLaunchArgument('params_file',
+                              default_value=os.path.join(share, 'config', 'person_tracker.yaml'),
+                              description='Node settings (thresholds, SORT, MPC weights)'),
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument('mpc', default_value='true'),
     ]
+    params_file = arg('params_file')
 
     return LaunchDescription(args + [
         # Real camera (the driver also publishes camera_link -> camera_color_optical_frame)
@@ -95,8 +101,7 @@ def generate_launch_description():
             executable='person_tracker_3d.py',
             name='person_tracker_3d',
             output='screen',
-            parameters=[{
-                'target_frame': 'base_link',
+            parameters=[params_file, {
                 'device': arg('device'),
                 'pose_backend': arg('pose_backend'),
                 'detector_model': arg('detector_model'),
@@ -107,19 +112,14 @@ def generate_launch_description():
             executable='sort_tracker.py',
             name='sort_tracker',
             output='screen',
-            parameters=[{
-                'max_match_distance': 1.0,  # people are closer together than the sim's
-                'max_frames_missing': 10,   # ~1 s at 10 Hz before a lost person is dropped
-                'min_hits': 3,              # ignore one-frame false detections
-                'meas_std': 0.15,
-            }],
+            parameters=[params_file],
         ),
         Node(
             package='sort_mpc_nav',
             executable='mpc_planner.py',
             name='mpc_planner',
             output='screen',
-            parameters=[{'frame_id': 'base_link'}],
+            parameters=[params_file],
             condition=IfCondition(arg('mpc')),
         ),
         Node(

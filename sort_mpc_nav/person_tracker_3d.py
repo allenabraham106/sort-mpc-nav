@@ -16,6 +16,7 @@ import numpy as np
 import rclpy
 from cv_bridge import CvBridge
 from geometry_msgs.msg import Point, Pose, PoseArray
+from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from rclpy.time import Time
@@ -170,9 +171,36 @@ class PersonTracker3D(Node):
         self.debug_pub = self.create_publisher(Image, '/person_tracker/debug_image', 1)
 
         self.create_timer(1.0 / param('max_rate'), self.process)
+        self.add_on_set_parameters_callback(self.on_parameters)
         self.get_logger().info(
             f'Waiting for {param("color_topic")} + {param("depth_topic")}, publishing in '
             f'{self.target_frame}')
+
+    def on_parameters(self, params):
+        """Apply live settings (ros2 param set / Foxglove); startup-only ones are refused."""
+        live = {
+            'detector_conf': (self.detector, 'conf'),
+            'detector_imgsz': (self.detector, 'imgsz'),
+            'keypoint_score_thr': (self, 'score_thr'),
+            'depth_patch_radius': (self, 'patch_radius'),
+            'min_depth': (self, 'min_depth'),
+            'max_depth': (self, 'max_depth'),
+            'depth_scale': (self, 'depth_scale'),
+            'bbox_fallback': (self, 'bbox_fallback'),
+            'publish_debug_image': (self, 'publish_debug_image'),
+        }
+        startup_only = [p.name for p in params if p.name not in live and p.name != 'use_sim_time']
+        if startup_only:
+            return SetParametersResult(
+                successful=False,
+                reason=f'{", ".join(startup_only)} is read at startup: change it in '
+                       'config/person_tracker.yaml (or the launch arguments) and relaunch')
+        for p in params:
+            if p.name in live:
+                obj, attr = live[p.name]
+                setattr(obj, attr, p.value)
+                self.get_logger().info(f'{p.name} -> {p.value}')
+        return SetParametersResult(successful=True)
 
     def camera_info_callback(self, msg):
         self.intrinsics = (msg.k[0], msg.k[4], msg.k[2], msg.k[5])  # fx, fy, cx, cy

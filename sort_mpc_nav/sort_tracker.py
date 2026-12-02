@@ -4,6 +4,7 @@ import rclpy
 from rclpy.node import Node
 from rclpy.time import Time
 from geometry_msgs.msg import Point, PoseArray
+from rcl_interfaces.msg import SetParametersResult
 from visualization_msgs.msg import Marker, MarkerArray
 from filterpy.kalman import KalmanFilter
 from sort_mpc_nav.msg import TrackedPedestrian, TrackedPedestrianArray
@@ -159,7 +160,25 @@ class SortTracker(Node):
         )
         self.marker_pub = self.create_publisher(MarkerArray, '/tracked_markers', 10)
 
+        self.add_on_set_parameters_callback(self.on_parameters)
         self.get_logger().info('SORT tracker started')
+
+    def on_parameters(self, params):
+        """Apply new settings while running (ros2 param set / Foxglove)."""
+        for p in params:
+            if p.name == 'publish_markers':
+                self.publish_markers = p.value
+            elif hasattr(self.sort, p.name):
+                setattr(self.sort, p.name, p.value)
+            else:
+                continue
+            self.get_logger().info(f'{p.name} -> {p.value}')
+
+        # Noise settings also apply to the tracks that already exist
+        for track in self.sort.tracks:
+            track.kf.R = np.eye(2) * self.sort.meas_std ** 2
+            track.accel_std = self.sort.accel_std
+        return SetParametersResult(successful=True)
 
     def detections_callback(self, msg):
         stamp = Time.from_msg(msg.header.stamp)

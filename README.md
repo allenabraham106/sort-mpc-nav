@@ -242,6 +242,20 @@ In RViz (Fixed Frame `base_link`): the camera panel shows boxes, skeletons and t
 
 Useful launch arguments: `device:=cpu` / `device:=cuda:0` (override `auto`), `pose_backend:=rtmlib` (ONNX RTMPose, no mmcv), `detector_model:=/path/yolov8n.engine`, `rviz:=false`, `camera:=none` (camera driver runs elsewhere).
 
+### Tuning
+
+All thresholds, SORT settings and MPC weights are in [`config/person_tracker.yaml`](config/person_tracker.yaml), with a comment on each.
+
+- **While it runs** (no restart), from a second terminal (`docker/run.sh`) or Foxglove's Parameters panel:
+  ```bash
+  ros2 param set /sort_tracker max_match_distance 1.5
+  ros2 param set /mpc_planner pedestrian_weight 4.0
+  ros2 param list /person_tracker_3d
+  ```
+  Decimal settings need a decimal (`1.0`, not `1`). Startup-only settings (topics, frames, `max_rate`) are refused with a message.
+- **Keep what worked:** `ros2 param dump /sort_tracker` and copy the values into the YAML.
+- **Startup-only settings:** edit the YAML, Ctrl+C, relaunch (no rebuild with `--symlink-install`). For a separate set of values: `params_file:=/ws/src/sort-mpc-nav/config/my_values.yaml`.
+
 ## Roadmap
 
 - [x] Phase 1 — 2D simulation with dynamic pedestrian spawning

@@ -3,6 +3,7 @@
 import rclpy 
 from rclpy.node import Node
 from geometry_msgs.msg import Point, PointStamped
+from rcl_interfaces.msg import SetParametersResult
 from visualization_msgs.msg import Marker, MarkerArray
 from sort_mpc_nav.msg import TrackedPedestrian, TrackedPedestrianArray
 import numpy as np
@@ -13,6 +14,12 @@ class MPC_Planner(Node):
         super().__init__('mpc_planner')
         # Frame the goal, pedestrians and path are in ('map' for the sim, 'base_link' on the camera)
         self.frame_id = self.declare_parameter('frame_id', 'map').value
+        # Cost weights and speed limit; changing them live rebuilds the solver on the next cycle
+        self.declare_parameter('goal_weight', 1.0)
+        self.declare_parameter('smoothness_weight', 3.0)
+        self.declare_parameter('pedestrian_weight', 2.0)
+        self.declare_parameter('max_speed', 1.5)
+        self.add_on_set_parameters_callback(self.on_parameters)
         self.robot_x = 0.0 # where the robot is
         self.robot_y = 0.0
         self.current_num_peds = None # solver not built yet
@@ -45,6 +52,13 @@ class MPC_Planner(Node):
         )
         self.publish_initial_robot()
 
+    def on_parameters(self, params):
+        if any(p.name == 'frame_id' for p in params):
+            return SetParametersResult(successful=False,
+                                       reason='frame_id is read at startup: relaunch to change it')
+        self.current_num_peds = None # rebuild the solver with the new values
+        return SetParametersResult(successful=True)
+
     def goal_callback(self, msg):
         if msg.header.frame_id and msg.header.frame_id != self.frame_id:
             self.get_logger().warn(
@@ -60,7 +74,10 @@ class MPC_Planner(Node):
     def setup_solver(self, num_peds):
         self.N = 10 # how many steps to look ahead
         self.dt = 0.3 # seconds per step
-        self.max_speed = 1.5 # max speed of robot
+        self.max_speed = self.get_parameter('max_speed').value # max speed of robot
+        goal_weight = self.get_parameter('goal_weight').value
+        smoothness_weight = self.get_parameter('smoothness_weight').value
+        pedestrian_weight = self.get_parameter('pedestrian_weight').value
 
         opti = ca.Opti() # initialize CasADi
 
@@ -75,16 +92,16 @@ class MPC_Planner(Node):
         # Cost Function
         cost = 0
         for k in range(self.N + 1):
-            cost += ca.sumsqr(X[:, k] - goal) # distance to the goal
+            cost += ca.sumsqr(X[:, k] - goal) * goal_weight # distance to the goal
         
         for k in range(self.N):
-            cost += ca.sumsqr(X[:, k+1] - X[:, k]) * 3.0 # smoothness buffer
+            cost += ca.sumsqr(X[:, k+1] - X[:, k]) * smoothness_weight # smoothness buffer
 
         for k in range(self.N):
             for p in range(num_peds):
                 ped_pos = ped_preds[:, k * num_peds + p]
                 dist_sq = ca.sumsqr(X[:, k + 1] - ped_pos)
-                cost += 2.0 / (dist_sq + 0.1) # cost for going close to pedestrians
+                cost += pedestrian_weight / (dist_sq + 0.1) # cost for going close to pedestrians
 
         opti.minimize(cost)
 
