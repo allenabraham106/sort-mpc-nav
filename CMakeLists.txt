@@ -14,6 +14,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(visualization_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
 
 include_directories(include)
@@ -39,7 +40,19 @@ install(PROGRAMS
   sort_mpc_nav/mpc_planner.py
   sort_mpc_nav/metrics_logger.py
   sort_mpc_nav/perception_node.py
+  sort_mpc_nav/person_tracker_3d.py
+  sort_mpc_nav/fake_rgbd_publisher.py
   DESTINATION lib/${PROJECT_NAME}
+)
+
+# Helper module imported by person_tracker_3d.py (installed next to it, not as a node)
+install(FILES
+  sort_mpc_nav/person_geometry.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
+install(FILES yolov8n.pt
+  DESTINATION share/${PROJECT_NAME}/models
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}
