@@ -86,6 +86,24 @@ mpc_planner (Python)
 /mpc_path + /robot_marker → RViz2
 ```
 
+### Phase 2b — 3D Person Tracker (RTMPose + aligned depth, base_link)
+
+```
+Intel RealSense D455 (color + depth aligned to color, synced)
+       ↓
+person_tracker_3d (Python)
+  YOLOv8n → person boxes
+  RTMPose-s → 17 COCO keypoints per box
+  Median depth under shoulders + hips → 3D point (camera optical frame)
+  tf2: camera_color_optical_frame → camera_link → base_link
+       ↓
+/pedestrian_detections (PoseArray, frame base_link)
+       ↓
+sort_tracker → /tracked_states (+ header) → mpc_planner (frame_id: base_link)
+```
+
+Keypoints instead of the box center: the center of a person box often lands on the background (between legs, next to an arm); shoulders and hips are almost always on the body, and the median of the four ignores one that is occluded.
+
 ---
 
 ## How It Works
@@ -127,6 +145,7 @@ TrackedPedestrian.msg
   float64 vy
 
 TrackedPedestrianArray.msg
+  std_msgs/Header header        # frame_id is the frame px/py are in
   TrackedPedestrian[] pedestrian
 ```
 
@@ -195,6 +214,34 @@ Point the RealSense D455 at people walking around. Click a goal in RViz2.
 
 ---
 
+### Run — 3D Person Tracker (Docker, any Linux laptop)
+
+The image has ROS 2 Humble, the RealSense driver, RViz2, YOLOv8 and RTMPose (CPU) with weights cached.
+
+```bash
+mkdir -p ~/sort_mpc_ws/src && cd ~/sort_mpc_ws/src
+git clone https://github.com/allenabraham106/sort-mpc-nav.git && cd sort-mpc-nav
+docker build -t sort-mpc-nav:humble docker/
+docker/run.sh colcon build --symlink-install
+docker/run.sh python3 -m pytest -q src/sort-mpc-nav/test
+```
+
+No camera (test photo + flat 3 m depth):
+
+```bash
+docker/run.sh ros2 launch sort_mpc_nav rtmpose_realsense.launch.py camera:=fake
+```
+
+RealSense plugged in (USB 3). `cam_*` is where the camera sits relative to `base_link` (m, rad; pitch > 0 = tilted down):
+
+```bash
+docker/run.sh ros2 launch sort_mpc_nav rtmpose_realsense.launch.py cam_z:=1.0 cam_pitch:=0.0
+```
+
+In RViz (Fixed Frame `base_link`): the camera panel shows boxes, skeletons and the depth used per person; orange spheres + cyan skeletons are raw 3D detections; cylinders are SORT tracks (ID + speed, arrow = velocity). Click **Publish Point** in front of the camera to give the MPC a goal.
+
+Useful launch arguments: `device:=cuda:0`, `pose_backend:=rtmlib` (ONNX RTMPose, no mmcv), `detector_model:=/path/yolov8n.engine`, `rviz:=false`, `camera:=none` (camera driver runs elsewhere).
+
 ## Roadmap
 
 - [x] Phase 1 — 2D simulation with dynamic pedestrian spawning
@@ -206,6 +253,7 @@ Point the RealSense D455 at people walking around. Click a goal in RViz2.
 - [x] YOLOv8n TensorRT FP16 on Jetson AGX Xavier (48.3 FPS)
 - [x] Intel RealSense D455 integration
 - [x] Perception node — YOLOv8n + depth back-projection → 3D positions
+- [x] 3D person tracker — YOLOv8n + RTMPose keypoints + aligned depth → base_link
 - [ ] Phase 2 demo video — split screen camera + RViz2
 - [ ] Full benchmark table from real hardware run
 - [ ] Depth Anything V2 TensorRT (monocular depth)
